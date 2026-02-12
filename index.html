@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Khata</title>
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(to right, #e0f7fa, #f1f8e9);
+    margin: 0;
+    padding: 0;
+    color: #333;
+}
+header {
+    background: linear-gradient(to right, #4facfe, #00f2fe);
+    color: white;
+    padding: 25px 15px;
+    text-align: center;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+}
+header h1 { margin: 0; font-size: 2em; }
+header select {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: none;
+    outline: none;
+}
+section {
+    background: white;
+    margin: 20px auto;
+    padding: 20px;
+    border-radius: 15px;
+    max-width: 900px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease;
+}
+section:hover { transform: translateY(-3px); }
+input, select, button {
+    padding: 10px;
+    margin: 8px 5px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    outline: none;
+    font-size: 1em;
+}
+input:focus, select:focus {
+    border-color: #4facfe;
+    box-shadow: 0 0 5px rgba(79,172,254,0.5);
+}
+button {
+    background: #4facfe;
+    color: white;
+    border: none;
+    cursor: pointer;
+    transition: 0.3s;
+}
+button:hover { background: #00f2fe; color: #fff; }
+.dashboard p {
+    font-weight: bold;
+    font-size: 1.1em;
+    margin: 8px 0;
+}
+ul { list-style: none; padding: 0; }
+li {
+    margin: 10px 0;
+    padding: 15px;
+    background: #e0f7fa;
+    border-left: 5px solid #4facfe;
+    border-radius: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    transition: 0.2s;
+}
+li:hover { background: #b2ebf2; transform: scale(1.01); }
+li button {
+    margin-left: 5px;
+    font-size: 0.9em;
+    padding: 6px 10px;
+    border-radius: 6px;
+}
+@media (max-width: 600px) {
+    li { flex-direction: column; align-items: flex-start; }
+    li button { margin: 5px 3px 0 0; }
+    section { margin: 15px 10px; padding: 15px; }
+    header h1 { font-size: 1.5em; }
+}
+</style>
+</head>
+<body>
+<header>
+    <h1 id="appName">Smart Khata</h1>
+    <select id="languageSwitcher">
+        <option value="en">English</option>
+        <option value="ur">اردو</option>
+        <option value="sd">سنڌي</option>
+    </select>
+</header>
+
+<section class="add-customer">
+    <h2 id="addTransaction">Add Transaction</h2>
+    <input type="text" id="customerName" placeholder="Customer Name">
+    <input type="text" id="customerPhone" placeholder="Phone Number">
+    <input type="number" id="amount" placeholder="Amount">
+    <select id="type">
+        <option value="given">Qarz Diya</option>
+        <option value="taken">Qarz Liya</option>
+    </select>
+    <input type="date" id="date" placeholder="Transaction Date">
+    <input type="date" id="dueDate" placeholder="Due Date">
+    <input type="number" id="advance" placeholder="Advance Paid (Optional)">
+    <button onclick="addTransaction()">Save</button>
+</section>
+
+<section class="dashboard">
+    <h2>Dashboard</h2>
+    <p id="totalReceivable">Total Received: 0</p>
+    <p id="totalPayable">Total Remaining: 0</p>
+</section>
+
+<section class="active-ledger">
+    <h2>Active Accounts</h2>
+    <ul id="activeList"></ul>
+</section>
+
+<section class="archive-ledger">
+    <h2>Archived Accounts</h2>
+    <ul id="archiveList"></ul>
+</section>
+
+<section class="due-list">
+    <h2>Pending Payments / Dues</h2>
+    <ul id="dueList"></ul>
+</section>
+
+<script>
+// --- Multi-Language ---
+const translations = {
+    en: {appName:"Smart Khata", addTransaction:"Add Transaction", given:"Qarz Diya", taken:"Qarz Liya"},
+    ur: {appName:"سمارٹ کھاتہ", addTransaction:"نیا لین دین شامل کریں", given:"قرض دیا", taken:"قرض لیا"},
+    sd: {appName:"سمارٽ کاتو", addTransaction:"نئون ٽرانزيڪشن شامل ڪريو", given:"قرض ڏنو", taken:"قرض ورتو"}
+};
+const languageSwitcher = document.getElementById("languageSwitcher");
+languageSwitcher.addEventListener("change", changeLanguage);
+function changeLanguage(){
+    const lang = languageSwitcher.value;
+    document.getElementById("appName").innerText = translations[lang].appName;
+    document.getElementById("addTransaction").innerText = translations[lang].addTransaction;
+    document.getElementById("type").options[0].text = translations[lang].given;
+    document.getElementById("type").options[1].text = translations[lang].taken;
+}
+
+// --- LocalStorage ---
+function getData(){return JSON.parse(localStorage.getItem("khataData"))||[];}
+function saveData(data){localStorage.setItem("khataData",JSON.stringify(data));}
+
+// --- Add Transaction ---
+function addTransaction(){
+    const customer=document.getElementById("customerName").value;
+    const phone=document.getElementById("customerPhone").value;
+    const amount=Number(document.getElementById("amount").value);
+    const type=document.getElementById("type").value;
+    const date=document.getElementById("date").value;
+    const dueDate=document.getElementById("dueDate").value;
+    const advance=Number(document.getElementById("advance").value)||0;
+    if(!customer||!phone||!amount||!date||!dueDate){alert("Enter all required fields");return;}
+    const data=getData();
+    data.push({customer,phone,amount,type,date,dueDate,advance,status:"active"});
+    saveData(data);renderLists();clearInputs();
+}
+function clearInputs(){
+    document.getElementById("customerName").value="";
+    document.getElementById("customerPhone").value="";
+    document.getElementById("amount").value="";
+    document.getElementById("advance").value="";
+    document.getElementById("date").value="";
+    document.getElementById("dueDate").value="";
+}
+
+// --- Render Lists ---
+function renderLists(){
+    const data=getData();
+    const activeList=document.getElementById("activeList");
+    const archiveList=document.getElementById("archiveList");
+    activeList.innerHTML="";archiveList.innerHTML="";
+    data.forEach((entry,index)=>{
+        const li=document.createElement("li");
+        let balance=entry.amount-(entry.advance||0);
+        li.innerHTML=`${entry.customer} - ${entry.type} - Amount: ${entry.amount} - Received: ${entry.advance||0} - Remaining: ${balance} - Date: ${entry.date} - Due: ${entry.dueDate} 
+        <button onclick="callCustomer('${entry.phone}')">Call</button>
+        <button onclick="smsCustomer('${entry.phone}',${balance})">SMS</button>
+        <button onclick="whatsappCustomer('${entry.phone}',${balance})">WhatsApp</button>
+        <button onclick="closeKhata(${index})">Close</button>`;
+        if(entry.status==="active") activeList.appendChild(li); else archiveList.appendChild(li);
+    });
+    renderDueList();calculateTotals(data);
+}
+function renderDueList(){
+    const data=getData();
+    const dueList=document.getElementById("dueList");
+    dueList.innerHTML="";
+    const today=new Date().toISOString().split('T')[0];
+    data.forEach(entry=>{
+        if(entry.status==="active"&&entry.dueDate>=today){
+            const li=document.createElement("li");
+            let balance=entry.amount-(entry.advance||0);
+            li.innerHTML=`${entry.customer} - Received: ${entry.advance||0} - Remaining: ${balance} - Due: ${entry.dueDate} 
+            <button onclick="callCustomer('${entry.phone}')">Call</button>
+            <button onclick="smsCustomer('${entry.phone}',${balance})">SMS</button>
+            <button onclick="whatsappCustomer('${entry.phone}',${balance})">WhatsApp</button>`;
+            dueList.appendChild(li);
+        }
+    });
+}
+function calculateTotals(data){
+    let totalReceived=0,totalRemaining=0;
+    data.forEach(entry=>{
+        if(entry.status==="active"){
+            let received=entry.advance||0;
+            let remaining=entry.amount-received;
+            totalReceived+=received;totalRemaining+=remaining;
+        }
+    });
+    document.getElementById("totalReceivable").innerText=`Total Received: ${totalReceived}`;
+    document.getElementById("totalPayable").innerText=`Total Remaining: ${totalRemaining}`;
+}
+function callCustomer(number){window.open(`tel:${number}`);}
+function smsCustomer(number,balance){const message=`Assalamualaikum. Aapki remaining payment ${balance} hai.`;window.open(`sms:${number}?body=${encodeURIComponent(message)}`);}
+function whatsappCustomer(number,balance){const message=`Assalamualaikum. Aapki remaining payment ${balance} hai.`;window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`);}
+function closeKhata(index){const data=getData();data[index].status="closed";saveData(data);renderLists();}
+renderLists();
+</script>
+</body>
+</html>
